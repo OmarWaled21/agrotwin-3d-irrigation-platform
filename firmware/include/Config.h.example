@@ -1,0 +1,106 @@
+/**
+ * @file Config.h.example
+ * @brief Sanitized hardware pinout, network, and hydraulic safety configuration template.
+ *
+ * Copy this file to `Config.h` before deploying to field hardware.
+ * NEVER commit real Wi-Fi credentials, broker IP addresses, or production secrets.
+ */
+
+#ifndef AGROTWIN_CONFIG_H_EXAMPLE
+#define AGROTWIN_CONFIG_H_EXAMPLE
+
+#include <cstdint>
+
+// -----------------------------------------------------------------------------
+// Network & MQTT Provisioning (Sanitized Placeholders)
+// -----------------------------------------------------------------------------
+#define WIFI_SSID           "YOUR_WIFI_SSID"
+#define WIFI_PASSWORD       "YOUR_WIFI_PASSWORD"
+
+#define MQTT_BROKER         "mqtt.example.local"
+#define MQTT_PORT           1883
+#define MQTT_USERNAME       "YOUR_MQTT_USERNAME"
+#define MQTT_PASSWORD       "YOUR_MQTT_PASSWORD"
+
+#define DEVICE_ID           "HYD-NODE-01"
+#define FIRMWARE_VERSION    "1.0.0"
+
+// MQTT Topics (formatted with DEVICE_ID at runtime)
+#define MQTT_TOPIC_PREFIX   "agrotwin/devices/" DEVICE_ID
+
+// -----------------------------------------------------------------------------
+// ESP32-WROOM-32 Hardware Pin Definitions
+// Note: ADC1 pins (GPIO 32-39) are used for analog inputs because ADC2 conflicts
+//       with the Wi-Fi RF driver on ESP32.
+// -----------------------------------------------------------------------------
+
+// Zone Solenoid / Motorized Valve Relays (Active-LOW opto-isolated relay board)
+constexpr uint8_t PIN_RELAY_VALVE_1     = 16;  // Zone 1 Valve Relay
+constexpr uint8_t PIN_RELAY_VALVE_2     = 17;  // Zone 2 Valve Relay
+constexpr uint8_t PIN_RELAY_VALVE_3     = 18;  // Zone 3 Valve Relay
+constexpr uint8_t PIN_RELAY_VALVE_4     = 19;  // Zone 4 Valve Relay
+
+// Main Pump Contactor & Fertigation Acid Dosing Relays
+constexpr uint8_t PIN_RELAY_PUMP        = 26;  // Main Booster Pump Contactor Coil
+constexpr uint8_t PIN_RELAY_ACID_DOSING = 27;  // Peristaltic Acid Dosing Pump Relay
+
+// Relay Logic Levels (set true for active-LOW optocoupler modules)
+constexpr bool    RELAY_ACTIVE_LOW      = true;
+
+// Safety & Supervision Inputs
+constexpr uint8_t PIN_ESTOP_IN          = 33;  // Hardware E-STOP (NC loop to GND; HIGH = tripped)
+constexpr uint8_t PIN_PUMP_FEEDBACK     = 25;  // Contactor Aux Dry Contact (LOW = pump running)
+constexpr uint8_t PIN_TANK_LEVEL_CRIT   = 36;  // Acid Tank Low-Level Float (HIGH = critical empty)
+
+// Analog & Pulse Sensors (ADC1 channels + Interrupt GPIO)
+constexpr uint8_t PIN_PRESSURE_ADC      = 34;  // Mainline Pressure Transducer (0.5-4.5V scaled to 0-3.3V)
+constexpr uint8_t PIN_PH_ADC            = 35;  // Inline pH Transmitter (0-14 pH scaled to 0-3.3V)
+constexpr uint8_t PIN_FLOW_PULSE_IRQ    = 32;  // Hall-Effect Flow Meter Pulse Input (RISING IRQ)
+
+// External 555 Hardware Watchdog & Status
+constexpr uint8_t PIN_WDT_HEARTBEAT     = 4;   // External 555 Timer Watchdog Reset Pulse (GPIO 4)
+constexpr uint8_t PIN_STATUS_LED        = 2;   // On-board Diagnostics LED
+
+// DS3231 Precision RTC (I2C Bus)
+constexpr uint8_t PIN_I2C_SDA           = 21;  // I2C Data
+constexpr uint8_t PIN_I2C_SCL           = 22;  // I2C Clock
+
+// -----------------------------------------------------------------------------
+// Sensor Scaling & Calibration Constants
+// -----------------------------------------------------------------------------
+constexpr float   ADC_REF_VOLTAGE       = 3.3f;
+constexpr float   ADC_MAX_COUNTS        = 4095.0f;
+
+// Pressure transducer: 0.33V -> 0.0 bar, 3.30V -> 10.0 bar (via 2:3 resistor divider from 0.5-5V)
+constexpr float   PRESSURE_MIN_VOLT     = 0.33f;
+constexpr float   PRESSURE_MAX_VOLT     = 3.30f;
+constexpr float   PRESSURE_MAX_BAR      = 10.0f;
+
+// Flow meter calibration (pulses per liter)
+constexpr float   FLOW_PULSES_PER_LITER = 450.0f;
+
+// pH transmitter linear scaling (0.0V = 0.0 pH, 3.3V = 14.0 pH)
+constexpr float   PH_SCALE_SLOPE        = 14.0f / 3.3f;
+
+// -----------------------------------------------------------------------------
+// Hydraulic & Agronomic Safety Timing Constants
+// -----------------------------------------------------------------------------
+constexpr uint32_t VALVE_OPEN_LEAD_MS          = 2500UL;   // Open valve 2.5s before starting pump
+constexpr uint32_t PUMP_RAMP_UP_MS             = 2000UL;   // Pump startup stabilization window
+constexpr uint32_t PUMP_STOP_TIMEOUT_MS        = 5000UL;   // Max wait for pump feedback drop -> SAFE_STOP
+constexpr uint32_t DRAINAGE_FALLBACK_MS        = 3000UL;   // Fallback bleed time if pressure > 0.5 bar or invalid
+constexpr uint32_t VALVE_CLOSE_SETTLE_MS       = 1500UL;   // Actuator travel time to closed position
+constexpr uint32_t POST_FERTIGATION_FLUSH_MS   = 10000UL;  // Clean water flush after acid dosing
+
+constexpr float    SAFE_VALVE_CLOSE_BAR        = 0.5f;     // Max residual pressure allowed before valve closure
+constexpr float    MAX_OPERATING_PRESSURE_BAR  = 8.5f;     // Overpressure trip threshold
+constexpr float    FERT_MIN_SAFE_PH            = 5.0f;     // Hard cutoff: block acid dosing if pH < 5.0
+constexpr float    FERT_MIN_FLOW_LPM           = 2.0f;     // Minimum carrier flow required for dosing
+
+constexpr uint32_t OFFLINE_MAX_AGE_SEC         = 72UL * 3600UL; // 72-hour offline schedule expiration guard
+constexpr uint32_t WDT_PULSE_INTERVAL_MS       = 500UL;    // Toggle GPIO 4 every 500ms (< 555 timeout ~2.2s)
+constexpr uint32_t TELEMETRY_PUBLISH_MS        = 5000UL;   // MQTT telemetry interval
+constexpr uint32_t MQTT_RECONNECT_BASE_MS      = 2000UL;   // Initial reconnect backoff
+constexpr uint32_t MQTT_RECONNECT_MAX_MS       = 60000UL;  // Max reconnect backoff
+
+#endif // AGROTWIN_CONFIG_H_EXAMPLE
